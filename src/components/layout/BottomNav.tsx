@@ -13,7 +13,6 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: 'Nueva Solicitud', icon: '🧾', step: 'mesero' },
   { label: 'Inicio',          icon: '🏠', step: 'home'   },
   { label: 'Panel Admin',     icon: '⚙️', step: 'admin',  roles: ['admin', 'contable'] },
   { label: 'Cerrar Sesión',   icon: '🚪', step: 'logout'  },
@@ -30,10 +29,6 @@ export function BottomNav({ onNavigate }: BottomNavProps) {
   const items = NAV_ITEMS.filter(
     (i) => !i.roles || (user && i.roles.includes(user.rol)),
   )
-
-  // Dividir en dos columnas
-  const col1 = items.filter((_, i) => i % 2 === 0)
-  const col2 = items.filter((_, i) => i % 2 !== 0)
 
   function handleSelect(step: string) {
     setOpen(false)
@@ -67,30 +62,28 @@ export function BottomNav({ onNavigate }: BottomNavProps) {
               animate={{ opacity: 1, scale: 1,   y: 0  }}
               exit={{    opacity: 0, scale: 0.9, y: 12 }}
               transition={{ type: 'spring', damping: 22, stiffness: 320 }}
-              className="grid grid-cols-2 gap-2 mb-1"
+              className="grid grid-cols-3 gap-2 mb-1"
             >
-              {[col1, col2].map((col, ci) =>
-                col.map((item, ri) => (
-                  <motion.button
-                    key={item.step}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: (ci + ri) * 0.04 }}
-                    onClick={() => handleSelect(item.step)}
-                    className="
-                      flex flex-col items-center gap-1
-                      bg-surface border border-white/10
-                      rounded-xl px-4 py-3
-                      text-xs font-semibold text-white
-                      shadow-lg whitespace-nowrap
-                      active:scale-95 transition-transform
-                    "
-                  >
-                    <span className="text-xl">{item.icon}</span>
-                    {item.label}
-                  </motion.button>
-                )),
-              )}
+              {items.map((item, i) => (
+                <motion.button
+                  key={item.step}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.04 }}
+                  onClick={() => handleSelect(item.step)}
+                  className="
+                    flex flex-col items-center gap-1
+                    bg-surface border border-white/10
+                    rounded-xl px-3 py-3
+                    text-xs font-semibold text-white
+                    shadow-lg whitespace-nowrap
+                    active:scale-95 transition-transform
+                  "
+                >
+                  <span className="text-xl">{item.icon}</span>
+                  {item.label}
+                </motion.button>
+              ))}
             </motion.div>
           )}
         </AnimatePresence>
