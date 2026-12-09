@@ -1,17 +1,40 @@
 // ============================================================
-// HOMEPAGE.TSX — Selección de negocio + resumen + acceso admin
+// HOMEPAGE.TSX — Selección de negocio + frase motivacional
 // ============================================================
 
 import { useState, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAuth } from '../auth/AuthContext'
-import { useSolicitudes } from '../hooks/useSheets'
 import { StatusBar } from '../components/layout/StatusBar'
 import { BottomNav } from '../components/layout/BottomNav'
-import { StatBox } from '../components/shared/StatBox'
-import { isToday } from '../utils/dates'
 import { NEGOCIO_LIST, getNegocio } from '../config/businesses'
 import { getLogo } from '../assets/logos'
+
+/* ── Frases motivacionales personalizadas ── */
+const FRASES = [
+  { texto: 'Cada factura es un paso más hacia el éxito.', autor: 'Mozzafiato' },
+  { texto: 'La excelencia no es un acto, es un hábito.', autor: 'Aristóteles' },
+  { texto: 'Un buen servicio siempre deja huella.', autor: 'Mozzafiato' },
+  { texto: 'Los grandes logros se construyen con pequeños detalles.', autor: 'John Wooden' },
+  { texto: 'Hoy es un gran día para hacer las cosas bien.', autor: 'Mozzafiato' },
+  { texto: 'El orden y la dedicación son la base de todo negocio exitoso.', autor: 'Mozzafiato' },
+  { texto: 'La calidad nunca es un accidente, siempre es el resultado del esfuerzo.', autor: 'John Ruskin' },
+  { texto: 'Tu actitud determina tu dirección.', autor: 'Mozzafiato' },
+  { texto: 'Cada cliente satisfecho es la mejor publicidad.', autor: 'Bill Gates' },
+  { texto: 'No cuentes los días, haz que los días cuenten.', autor: 'Muhammad Ali' },
+  { texto: 'El trabajo en equipo hace que el sueño funcione.', autor: 'Mozzafiato' },
+  { texto: 'La pasión por servir se nota en cada detalle.', autor: 'Mozzafiato' },
+  { texto: 'Sé tan bueno que no puedan ignorarte.', autor: 'Steve Martin' },
+  { texto: 'El éxito es la suma de pequeños esfuerzos repetidos día tras día.', autor: 'Robert Collier' },
+]
+
+function getFraseDelDia() {
+  // Usar la fecha como semilla para que cambie cada día pero sea consistente durante el día
+  const hoy = new Date()
+  const seed = hoy.getFullYear() * 10000 + (hoy.getMonth() + 1) * 100 + hoy.getDate()
+  const idx = seed % FRASES.length
+  return FRASES[idx]
+}
 
 interface HomePageProps {
   onNavigate: (step: string) => void
@@ -19,18 +42,16 @@ interface HomePageProps {
 
 export function HomePage({ onNavigate }: HomePageProps) {
   const { user } = useAuth()
-  const { data: solicitudes = [], isLoading } = useSolicitudes()
   const [pendingNegocio, setPendingNegocio] = useState<string | null>(null)
+  const nombre = user?.nombre?.split(' ')[0] ?? 'Usuario'
 
-  /* ── Stats reales ── */
-  const totalHoy   = useMemo(() => solicitudes.filter((s) => isToday(s.fecha)).length, [solicitudes])
-  const pendientes = solicitudes.filter((s) => s.status === 'Pendiente').length
+  const frase = useMemo(() => getFraseDelDia(), [])
 
   return (
     <div className="h-full bg-bg flex flex-col">
       <StatusBar />
 
-      <div className="flex-1 px-4 pt-5 pb-24 max-w-lg mx-auto w-full overflow-y-auto">
+      <div className="flex-1 px-4 pt-5 pb-24 max-w-lg mx-auto w-full overflow-y-auto flex flex-col">
         {/* Bienvenida */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}
@@ -38,7 +59,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
           className="mb-6"
         >
           <h1 className="text-xl font-bold text-white">
-            Hola, {user?.nombre?.split(' ')[0] ?? 'Usuario'}
+            Hola, {nombre}
           </h1>
           <p className="text-sm text-muted mt-0.5">Selecciona un negocio para facturar</p>
         </motion.div>
@@ -99,64 +120,18 @@ export function HomePage({ onNavigate }: HomePageProps) {
           ))}
         </div>
 
-        {/* ── Stats del día (solo conteo, sin montos) ── */}
+        {/* ── Frase motivacional ── */}
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.25 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.3 }}
+          className="flex-1 flex flex-col justify-center items-center text-center px-4 mb-6"
         >
-          <p className="text-xs font-semibold text-muted uppercase tracking-wider mb-3">
-            Resumen
+          <p className="text-sm text-white/60 italic leading-relaxed">
+            &ldquo;{frase.texto}&rdquo;
           </p>
-          <div className="grid grid-cols-2 gap-2.5 mb-6">
-            <StatBox label="Hoy"        value={totalHoy}   icon="🧾" />
-            <StatBox label="Pendientes" value={pendientes} icon="⏳" highlight={pendientes > 0} />
-          </div>
+          <p className="text-xs text-white/30 mt-2">— {frase.autor}</p>
         </motion.div>
-
-        {/* ── Solicitudes recientes ── */}
-        {!isLoading && solicitudes.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.35 }}
-            className="mb-6"
-          >
-            <p className="text-xs font-semibold text-muted uppercase tracking-wider mb-3">
-              Últimas solicitudes
-            </p>
-            {solicitudes.slice(0, 3).map((s) => (
-              <div
-                key={s.id}
-                className="bg-surface border border-white/10 rounded-xl p-3.5 mb-2 flex items-center justify-between"
-              >
-                <div>
-                  <p className="text-sm font-semibold text-white">
-                    {s.negocio === 'casaregina' ? 'Casa Regina' : 'Mozzafiato'} · {s.fecha}
-                  </p>
-                  <p className="text-xs text-muted mt-0.5">
-                    {s.rfc} · {s.hora}
-                  </p>
-                </div>
-                <span
-                  className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
-                    s.status === 'Pendiente'
-                      ? 'bg-warning/15 text-warning'
-                      : s.status === 'Procesada'
-                      ? 'bg-success/15 text-success'
-                      : s.status === 'Cancelada'
-                      ? 'bg-danger/15 text-danger'
-                      : 'bg-muted/15 text-muted'
-                  } ${s._optimistic ? 'opacity-60' : ''}`}
-                >
-                  {s._optimistic ? '⏳' : s.status}
-                </span>
-              </div>
-            ))}
-          </motion.div>
-        )}
-
-        {isLoading && <SkeletonList />}
 
         {/* ── Botón admin compacto ── */}
         {(user?.rol === 'admin' || user?.rol === 'contable') && (
@@ -164,7 +139,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.4 }}
-            className="flex justify-center"
+            className="flex justify-center mb-2"
           >
             <button
               onClick={() => onNavigate('admin')}
@@ -242,19 +217,6 @@ export function HomePage({ onNavigate }: HomePageProps) {
           animation: neonPulse 2.5s ease-in-out infinite;
         }
       `}</style>
-    </div>
-  )
-}
-
-function SkeletonList() {
-  return (
-    <div className="space-y-2.5 mb-6">
-      {[1, 2, 3].map((i) => (
-        <div key={i} className="bg-surface border border-white/10 rounded-xl p-3.5 animate-pulse">
-          <div className="h-3.5 bg-surface2 rounded w-2/3 mb-2" />
-          <div className="h-3 bg-surface2 rounded w-1/3" />
-        </div>
-      ))}
     </div>
   )
 }
