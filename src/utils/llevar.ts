@@ -255,18 +255,17 @@ export function buildWhatsAppMessage(llevarUrl: string, monto: string, negocioNa
   const limitStr = lastDay.toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })
   const fechaStr = fecha || now.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' })
 
-  const reciboLine = recibo ? `🔖 *Recibo #:* ${recibo}\n` : ''
+  const reciboLine = recibo ? `*Recibo:* #${recibo}\n` : ''
 
   return (
-    `¡Hola! Gracias por tu preferencia en *${negocioName}* 🍕\n\n` +
-    `Aquí tienes tu enlace para generar tu factura:\n\n` +
-    `📅 *Fecha:* ${fechaStr}\n` +
+    `Hola, gracias por tu visita a *${negocioName}*.\n\n` +
+    `Te compartimos el enlace para generar tu factura de forma rápida y sencilla:\n\n` +
+    `*Fecha:* ${fechaStr}\n` +
     reciboLine +
-    `💰 *Monto:* $${monto}\n` +
-    `🧾 *Link:* ${llevarUrl}\n\n` +
-    `Solo abre el enlace, ingresa tus datos fiscales y descarga tu factura al instante (PDF y XML).\n\n` +
-    `📧 También recibirás una copia en tu correo.\n\n` +
-    `_Tienes hasta el ${limitStr} para facturar._`
+    `*Monto:* $${monto}\n` +
+    `*Link:* ${llevarUrl}\n\n` +
+    `Abre el enlace, ingresa tus datos fiscales y descarga tu factura al instante (PDF y XML). También recibirás una copia en tu correo.\n\n` +
+    `_Tienes hasta el ${limitStr} para facturar este consumo._`
   )
 }
 
