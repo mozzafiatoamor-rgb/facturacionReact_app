@@ -139,8 +139,18 @@ export default function App() {
   }, [user, queryClient])
 
   // ── Navegación ────────────────────────────────────────
+  // Pre-selección de negocio desde HomePage
+  const [preNegocio, setPreNegocio] = useState<string | null>(null)
+
   const navigate = useCallback((s: string) => {
     if (s === 'logout') { logout(); return }
+    // Soportar "mesero:mozzafiato" para pre-seleccionar negocio
+    if (s.startsWith('mesero:')) {
+      setPreNegocio(s.split(':')[1])
+      setStep('mesero')
+      return
+    }
+    setPreNegocio(null)
     setStep(s as FlowStep)
   }, [setStep, logout])
 
@@ -289,9 +299,9 @@ export default function App() {
 
             {step === 'mesero' && user && (
               <MeseroPage
-                initial={order ?? undefined}
+                initial={order ?? (preNegocio ? { negocio: preNegocio } : undefined)}
                 onGenerarFactura={handleGenerarFactura}
-                onBack={() => setStep('home')}
+                onBack={() => { setPreNegocio(null); setStep('home') }}
                 userName={user.nombre}
               />
             )}
