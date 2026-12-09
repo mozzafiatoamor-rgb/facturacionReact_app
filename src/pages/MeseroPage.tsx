@@ -219,7 +219,7 @@ export function MeseroPage({ initial, onGenerarFactura, onBack, userName }: Mese
       <StatusBar
         title={neg ? `${neg.emoji} ${neg.name}` : '🧾 Nueva Solicitud'}
         subtitle={userName}
-        onBack={negocio ? () => setNegocio('') : onBack}
+        onBack={negocio && !initial?.negocio ? () => setNegocio('') : onBack}
       />
 
       <div className="flex-1 px-4 pt-5 pb-8 max-w-sm mx-auto w-full overflow-y-auto">

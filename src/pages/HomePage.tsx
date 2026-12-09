@@ -2,15 +2,15 @@
 // HOMEPAGE.TSX — Selección de negocio + resumen + acceso admin
 // ============================================================
 
-import { useMemo } from 'react'
-import { motion } from 'framer-motion'
+import { useState, useMemo } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
 import { useAuth } from '../auth/AuthContext'
 import { useSolicitudes } from '../hooks/useSheets'
 import { StatusBar } from '../components/layout/StatusBar'
 import { BottomNav } from '../components/layout/BottomNav'
 import { StatBox } from '../components/shared/StatBox'
-import { fmt$, isToday } from '../utils/dates'
-import { NEGOCIO_LIST } from '../config/businesses'
+import { isToday } from '../utils/dates'
+import { NEGOCIO_LIST, getNegocio } from '../config/businesses'
 import { getLogo } from '../assets/logos'
 
 interface HomePageProps {
@@ -20,12 +20,11 @@ interface HomePageProps {
 export function HomePage({ onNavigate }: HomePageProps) {
   const { user } = useAuth()
   const { data: solicitudes = [], isLoading } = useSolicitudes()
+  const [pendingNegocio, setPendingNegocio] = useState<string | null>(null)
 
   /* ── Stats reales ── */
-  const hoy = useMemo(() => solicitudes.filter((s) => isToday(s.fecha)), [solicitudes])
-  const totalHoy   = hoy.length
+  const totalHoy   = useMemo(() => solicitudes.filter((s) => isToday(s.fecha)).length, [solicitudes])
   const pendientes = solicitudes.filter((s) => s.status === 'Pendiente').length
-  const montoTotal = solicitudes.reduce((acc, s) => acc + parseFloat(s.monto || '0'), 0)
 
   return (
     <div className="h-full bg-bg flex flex-col">
@@ -53,7 +52,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.12, type: 'spring', damping: 18 }}
               whileTap={{ scale: 0.97 }}
-              onClick={() => onNavigate(`mesero:${n.id}`)}
+              onClick={() => setPendingNegocio(n.id)}
               className="relative rounded-2xl p-5 flex items-center gap-4 overflow-hidden"
               style={{
                 background: n.theme.headerBg,
@@ -100,7 +99,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
           ))}
         </div>
 
-        {/* ── Stats del día ── */}
+        {/* ── Stats del día (solo conteo, sin montos) ── */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -109,10 +108,9 @@ export function HomePage({ onNavigate }: HomePageProps) {
           <p className="text-xs font-semibold text-muted uppercase tracking-wider mb-3">
             Resumen
           </p>
-          <div className="grid grid-cols-3 gap-2.5 mb-6">
-            <StatBox label="Hoy"        value={totalHoy}       icon="🧾" />
-            <StatBox label="Pendientes" value={pendientes}     icon="⏳" highlight={pendientes > 0} />
-            <StatBox label="Total mes"  value={fmt$(montoTotal)} icon="💰" />
+          <div className="grid grid-cols-2 gap-2.5 mb-6">
+            <StatBox label="Hoy"        value={totalHoy}   icon="🧾" />
+            <StatBox label="Pendientes" value={pendientes} icon="⏳" highlight={pendientes > 0} />
           </div>
         </motion.div>
 
@@ -134,10 +132,10 @@ export function HomePage({ onNavigate }: HomePageProps) {
               >
                 <div>
                   <p className="text-sm font-semibold text-white">
-                    {s.negocio === 'casaregina' ? 'Casa Regina' : 'Mozzafiato'} · {fmt$(s.monto)}
+                    {s.negocio === 'casaregina' ? 'Casa Regina' : 'Mozzafiato'} · {s.fecha}
                   </p>
                   <p className="text-xs text-muted mt-0.5">
-                    {s.rfc} · {s.fecha}
+                    {s.rfc} · {s.hora}
                   </p>
                 </div>
                 <span
@@ -180,6 +178,59 @@ export function HomePage({ onNavigate }: HomePageProps) {
       </div>
 
       <BottomNav onNavigate={onNavigate} />
+
+      {/* ── Popup de confirmación de negocio ── */}
+      <AnimatePresence>
+        {pendingNegocio && (() => {
+          const pn = getNegocio(pendingNegocio)
+          const pLogo = getLogo(pn.logoKey)
+          return (
+            <motion.div
+              key="confirm-overlay"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center px-6"
+              onClick={() => setPendingNegocio(null)}
+            >
+              <motion.div
+                initial={{ scale: 0.85, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.85, opacity: 0 }}
+                transition={{ type: 'spring', damping: 20 }}
+                className="w-full max-w-xs rounded-2xl overflow-hidden border-2"
+                style={{ background: pn.theme.headerBg, borderColor: `${pn.theme.accent}50` }}
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="p-6 text-center">
+                  <img src={pLogo} alt={pn.name} className="h-16 w-auto object-contain mx-auto mb-4" />
+                  <p className="text-lg font-bold mb-1" style={{ color: pn.theme.headerText }}>
+                    ¿Generar factura para {pn.name}?
+                  </p>
+                  <p className="text-xs mb-6" style={{ color: `${pn.theme.headerText}80` }}>
+                    Confirma que seleccionaste el negocio correcto
+                  </p>
+                  <div className="flex flex-col gap-3">
+                    <button
+                      onClick={() => { onNavigate(`mesero:${pendingNegocio}`); setPendingNegocio(null) }}
+                      className="btn w-full text-sm font-bold py-3 rounded-xl"
+                      style={{ background: pn.theme.accent, color: pn.theme.headerBg }}
+                    >
+                      Sí, es {pn.name}
+                    </button>
+                    <button
+                      onClick={() => setPendingNegocio(null)}
+                      className="btn w-full text-sm font-medium py-3 rounded-xl bg-white/10 text-white"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          )
+        })()}
+      </AnimatePresence>
 
       {/* Neon pulse animation */}
       <style>{`
