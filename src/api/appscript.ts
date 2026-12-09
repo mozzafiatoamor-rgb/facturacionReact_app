@@ -209,6 +209,7 @@ export interface LinkPayload {
   n: string   // negocio
   e: number   // exp timestamp
   r?: string  // recibo (solo Mozzafiato)
+  p?: string  // phone/WhatsApp del cliente
 }
 
 export async function createLink(payload: LinkPayload): Promise<string> {
@@ -231,4 +232,41 @@ export interface ExistingLink {
 
 export async function findLinkByRecibo(receiptNumber: string): Promise<ExistingLink> {
   return post<ExistingLink>({ action: 'findLinkByRecibo', receiptNumber })
+}
+
+// ── LINKS PENDIENTES (SIN TIMBRAR) ──────────────────────
+export interface PendingLink {
+  code: string
+  monto: string
+  negocio: string
+  recibo: string
+  phone: string
+  mesero: string
+  fecha: string
+  hora: string
+  creado: string
+  expira: string
+}
+
+export interface PendingLinksResult {
+  pending: PendingLink[]
+  diasRestantes: number
+}
+
+export async function getPendingLinks(): Promise<PendingLinksResult> {
+  return post<PendingLinksResult>({ action: 'getPendingLinks' })
+}
+
+export interface ReminderResult {
+  sent: boolean
+  linkUrl: string
+}
+
+export async function sendLinkReminder(code: string, email?: string, baseUrl?: string): Promise<ReminderResult> {
+  return post<ReminderResult>({
+    action: 'sendLinkReminder',
+    code,
+    email,
+    baseUrl: baseUrl || (window.location.origin + import.meta.env.BASE_URL),
+  })
 }

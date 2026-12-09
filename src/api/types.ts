@@ -176,7 +176,7 @@ export interface PromoGrouped {
 
 // ── Filtros para admin
 export type FilterStatus = 'all' | SolicitudStatus
-export type AdminTab = 'facturacion' | 'solicitudes' | 'clientes' | 'bitacora' | 'promos' | 'mensajes'
+export type AdminTab = 'facturacion' | 'solicitudes' | 'clientes' | 'bitacora' | 'promos' | 'mensajes' | 'pendientes'
 
 // ── Link guardado en hoja 🔗 Links
 export interface LinkRecord {

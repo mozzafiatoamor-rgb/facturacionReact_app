@@ -21,8 +21,9 @@ import {
   useInvalidate,
 } from '../hooks/useSheets'
 import { fmt$, isToday } from '../utils/dates'
-import { encodeDespacho, buildWhatsAppMessage } from '../utils/llevar'
-import { listInvoices, savePromos, cancelInvoice, downloadAcuse, downloadInvoice } from '../api/appscript'
+import { encodeDespacho, buildWhatsAppMessage, buildLlevarUrlFromCode } from '../utils/llevar'
+import { listInvoices, savePromos, cancelInvoice, downloadAcuse, downloadInvoice, getPendingLinks, sendLinkReminder } from '../api/appscript'
+import type { PendingLink } from '../api/appscript'
 import { fetchPromoRows, groupPromos, fetchLinks } from '../api/sheets'
 import { NEGOCIOS } from '../config/businesses'
 import { getLogo } from '../assets/logos'
@@ -31,6 +32,7 @@ import type { AdminTab, FilterStatus, Solicitud, LinkRecord } from '../api/types
 
 const TABS: { value: AdminTab; label: string }[] = [
   { value: 'facturacion', label: '📊 Facturación' },
+  { value: 'pendientes',  label: '⏳ Pendientes'  },
   { value: 'solicitudes', label: '🧾 Solicitudes' },
   { value: 'clientes',    label: '👥 Clientes'    },
   { value: 'mensajes',    label: '💬 Mensajes'    },
@@ -120,6 +122,15 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
   const [savingPromos, setSavingPromos] = useState(false)
   const [promoSaved, setPromoSaved] = useState(false)
 
+  // ── Pendientes tab state ──
+  const [pendingLinks, setPendingLinks] = useState<PendingLink[]>([])
+  const [loadingPending, setLoadingPending] = useState(false)
+  const [pendingLoaded, setPendingLoaded] = useState(false)
+  const [diasRestantes, setDiasRestantes] = useState(99)
+  const [sendingReminder, setSendingReminder] = useState<string | null>(null)
+  const [reminderEmail, setReminderEmail] = useState('')
+  const [showReminderModal, setShowReminderModal] = useState<PendingLink | null>(null)
+
   // ── Mensajes tab state ──
   const [links, setLinks] = useState<LinkRecord[]>([])
   const [linksLoaded, setLinksLoaded] = useState(false)
@@ -142,6 +153,17 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
       }).catch(() => setPromosLoaded(true))
     }
   }, [tab, promosLoaded])
+
+  // ── Fetch pending links ──
+  useEffect(() => {
+    if ((tab === 'pendientes' || tab === 'facturacion') && !pendingLoaded) {
+      setLoadingPending(true)
+      getPendingLinks()
+        .then(res => { setPendingLinks(res.pending); setDiasRestantes(res.diasRestantes) })
+        .catch(() => {})
+        .finally(() => { setPendingLoaded(true); setLoadingPending(false) })
+    }
+  }, [tab, pendingLoaded])
 
   // ── Fetch links al cambiar a tab Mensajes ──
   useEffect(() => {
@@ -544,6 +566,25 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
           <SearchBar value={search} onChange={setSearch} placeholder={tab === 'mensajes' ? 'Buscar por mesa, mesero, monto...' : 'Buscar...'} />
         )}
 
+        {/* ── Banner de alerta: links pendientes (penúltimo día) ── */}
+        {tab === 'facturacion' && diasRestantes <= 1 && pendingLinks.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-4 p-3 rounded-xl bg-red-500/15 border border-red-500/40 cursor-pointer"
+            onClick={() => setTab('pendientes')}
+          >
+            <p className="text-red-400 text-sm font-bold">
+              ⚠️ {pendingLinks.length} link{pendingLinks.length > 1 ? 's' : ''} sin timbrar
+            </p>
+            <p className="text-red-300/70 text-xs mt-1">
+              {diasRestantes === 0
+                ? '¡Hoy es el último día del mes! Toca para ver y avisar a los clientes.'
+                : 'Mañana cierra el mes. Toca para ver y avisar a los clientes.'}
+            </p>
+          </motion.div>
+        )}
+
         {/* ── Facturación ─── */}
         {tab === 'facturacion' && (
           <>
@@ -772,6 +813,105 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                   </>
                 )}
               </>
+            )}
+          </>
+        )}
+
+        {/* ── Pendientes (links sin timbrar) ─── */}
+        {tab === 'pendientes' && (
+          <>
+            {/* Header con contador */}
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="text-white font-bold text-lg">Links sin timbrar</h3>
+                <p className="text-muted text-xs">
+                  {diasRestantes === 0 ? '¡Hoy es el último día del mes!' :
+                   diasRestantes === 1 ? 'Mañana cierra el mes' :
+                   `${diasRestantes} días para cierre de mes`}
+                </p>
+              </div>
+              <button
+                onClick={() => { setPendingLoaded(false) }}
+                className="btn text-xs bg-surface2 border border-white/10 text-muted px-3 py-1.5"
+              >
+                🔄 Actualizar
+              </button>
+            </div>
+
+            {loadingPending && <p className="text-muted text-sm text-center py-8">Cargando links pendientes...</p>}
+
+            {!loadingPending && pendingLinks.length === 0 && (
+              <EmptyState icon="✅" title="Todo timbrado" subtitle="No hay links pendientes este mes" />
+            )}
+
+            {!loadingPending && pendingLinks.length > 0 && (
+              <div className="space-y-2">
+                {/* Resumen */}
+                <div className="grid grid-cols-2 gap-2 mb-4">
+                  <StatBox label="Pendientes" value={pendingLinks.length} />
+                  <StatBox label="Total pendiente" value={fmt$(pendingLinks.reduce((sum, l) => sum + parseFloat(l.monto || '0'), 0))} />
+                </div>
+
+                {pendingLinks.map((link) => {
+                  const negName = link.negocio === 'casaregina' ? 'Casa Regina' : 'Mozzafiato'
+                  const linkUrl = buildLlevarUrlFromCode(link.code)
+                  return (
+                    <div key={link.code} className="bg-surface border border-white/10 rounded-xl p-4">
+                      <div className="flex items-start justify-between mb-2">
+                        <div>
+                          <p className="text-white font-bold text-lg">${link.monto}</p>
+                          <p className="text-muted text-xs">{negName} · {link.fecha} {link.hora}</p>
+                          {link.recibo && <p className="text-muted text-xs">Recibo #{link.recibo}</p>}
+                          <p className="text-muted text-xs">Mesero: {link.mesero}</p>
+                        </div>
+                        <span className="text-xs bg-yellow-500/15 text-yellow-400 px-2 py-1 rounded-full font-medium">
+                          ⏳ Pendiente
+                        </span>
+                      </div>
+
+                      {/* Botones de acción */}
+                      <div className="grid grid-cols-2 gap-2 mt-3">
+                        {link.phone && (
+                          <button
+                            onClick={() => {
+                              const full = link.phone.length === 10 ? `52${link.phone}` : link.phone
+                              const msg = encodeURIComponent(
+                                `¡Hola! 👋 Te recordamos que tienes pendiente tu factura de *${negName}* por *$${link.monto}*.\n\n` +
+                                `🧾 Genera tu factura aquí:\n${linkUrl}\n\n` +
+                                `⚠️ _Recuerda que solo tienes hasta fin de mes para facturar._`
+                              )
+                              window.open(`https://wa.me/${full}?text=${msg}`, '_blank')
+                              toast('Recordatorio enviado por WhatsApp')
+                            }}
+                            className="btn text-xs font-bold py-2"
+                            style={{ background: '#25D366', color: '#fff' }}
+                          >
+                            📱 WhatsApp
+                          </button>
+                        )}
+                        <button
+                          onClick={() => { setShowReminderModal(link); setReminderEmail('') }}
+                          disabled={sendingReminder === link.code}
+                          className="btn text-xs font-bold py-2 bg-blue-500/20 text-blue-400 border border-blue-500/30"
+                        >
+                          {sendingReminder === link.code ? 'Enviando...' : '📧 Email'}
+                        </button>
+                        {!link.phone && (
+                          <button
+                            onClick={async () => {
+                              await navigator.clipboard.writeText(linkUrl)
+                              toast('Link copiado al portapapeles')
+                            }}
+                            className="btn text-xs font-bold py-2 bg-surface2 border border-white/10 text-muted"
+                          >
+                            📋 Copiar link
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
             )}
           </>
         )}
@@ -1207,6 +1347,60 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
           </div>
         )}
       </Modal>
+
+      {/* Modal para enviar email de recordatorio */}
+      {showReminderModal && (
+        <Modal open onClose={() => setShowReminderModal(null)} title="📧 Enviar recordatorio por email">
+          <div className="p-4">
+            <p className="text-muted text-xs mb-3">
+              Enviar un recordatorio al cliente para que genere su factura de <strong>${showReminderModal.monto}</strong>
+              {showReminderModal.recibo ? ` (Recibo #${showReminderModal.recibo})` : ''}.
+            </p>
+            <div className="mb-4">
+              <label className="block text-xs text-muted font-medium mb-1">Email del cliente</label>
+              <input
+                value={reminderEmail}
+                onChange={(e) => setReminderEmail(e.target.value)}
+                type="email"
+                placeholder="cliente@email.com"
+                className="input text-sm"
+                autoComplete="email"
+                autoFocus
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => setShowReminderModal(null)}
+                className="btn bg-surface2 border border-white/10 text-muted text-sm"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={async () => {
+                  if (!reminderEmail.trim() || !reminderEmail.includes('@')) {
+                    toast('Ingresa un email válido', 'error')
+                    return
+                  }
+                  setSendingReminder(showReminderModal.code)
+                  try {
+                    await sendLinkReminder(showReminderModal.code, reminderEmail.trim())
+                    toast('Recordatorio enviado por email')
+                    setShowReminderModal(null)
+                  } catch {
+                    toast('Error al enviar recordatorio', 'error')
+                  } finally {
+                    setSendingReminder(null)
+                  }
+                }}
+                disabled={sendingReminder === showReminderModal.code}
+                className="btn text-sm font-bold bg-blue-500 text-white"
+              >
+                {sendingReminder === showReminderModal.code ? 'Enviando...' : 'Enviar'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       <BottomNav onNavigate={onNavigate} />
     </div>

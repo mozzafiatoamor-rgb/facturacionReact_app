@@ -165,6 +165,7 @@ export function MeseroPage({ initial, onGenerarFactura, onBack, userName }: Mese
         hora: time,
         negocio,
         ...(recibo.trim() ? { recibo: recibo.trim() } : {}),
+        phone: num,
       })
       const neg = getNegocio(negocio)
       const waUrl = buildWhatsAppUrl(num, url, monto, neg.name)
@@ -185,10 +186,12 @@ export function MeseroPage({ initial, onGenerarFactura, onBack, userName }: Mese
     try {
       const { date, time } = now()
       const reciboVal = recibo.trim() || undefined
+      const phoneNum = whatsapp.replace(/\D/g, '') || undefined
       const url = await buildLlevarUrl({
         mesa, monto, tipoPago,
         mesero: userName, fecha: date, hora: time, negocio,
         ...(reciboVal ? { recibo: reciboVal } : {}),
+        ...(phoneNum ? { phone: phoneNum } : {}),
       })
       const neg = getNegocio(negocio)
       const msg = buildWhatsAppMessage(url, monto, neg.name, date, reciboVal)

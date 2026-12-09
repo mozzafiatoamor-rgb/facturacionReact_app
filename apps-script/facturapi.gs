@@ -290,6 +290,8 @@ function createInvoice_(customerId, data) {
       description: descripcion,
       product_key: mapProductKey_(negocio),
       price: precioBase,
+      unit_key: 'E48',
+      unit_name: 'Unidad de Servicio',
       tax_included: false,
       taxes: taxes,
     },

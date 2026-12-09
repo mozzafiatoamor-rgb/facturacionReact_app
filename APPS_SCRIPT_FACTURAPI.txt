@@ -1,14 +1,11 @@
 // ============================================================
-// ARCHIVO 2 DE 2: facturapi.gs
-// Pega este código en el archivo "facturapi.gs" de tu Apps Script
+// FACTURAPI.GS — Integración con Facturapi para timbrado CFDI
+// Pega este código en tu proyecto de Google Apps Script
 // ============================================================
 //
 // SETUP: Ve a Configuración del proyecto > Propiedades del script
 // y agrega estas propiedades:
-//   FACTURAPI_KEY_TEST = sk_test_xxxxx (tu API key de Facturapi test)
-//   FACTURAPI_KEY_LIVE = sk_live_xxxxx (tu API key de Facturapi live)
-//   FACTURAPI_MODE = test (o live)
-//   LOYVERSE_TOKEN = tu_token_de_loyverse  ← NUEVO
+//   FACTURAPI_KEY = sk_test_xxxxx (tu API key de Facturapi)
 //
 // ============================================================
 
@@ -293,6 +290,8 @@ function createInvoice_(customerId, data) {
       description: descripcion,
       product_key: mapProductKey_(negocio),
       price: precioBase,
+      unit_key: 'E48',
+      unit_name: 'Unidad de Servicio',
       tax_included: false,
       taxes: taxes,
     },

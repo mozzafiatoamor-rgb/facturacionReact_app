@@ -16,6 +16,7 @@ export interface LlevarData {
   negocio: string    // 'mozzafiato' | 'casaregina'
   exp: number        // timestamp de expiración
   recibo?: string    // número de recibo (solo Mozzafiato)
+  phone?: string     // WhatsApp del cliente (para recordatorios)
   linkCode?: string  // código único del link (6 chars)
   config?: AppConfig // config embebida para dispositivo del cliente (legacy)
 }
@@ -40,6 +41,7 @@ interface CompactPayload {
   n: string  // negocio
   e: number  // exp
   r?: string // recibo (solo Mozzafiato)
+  p?: string // phone/WhatsApp del cliente
   // Config compacta
   s: string  // sheetId
   a: string  // apiKey
@@ -65,6 +67,7 @@ export function encodeLlevar(data: Omit<LlevarData, 'exp' | 'config'>): string {
     n: data.negocio || 'mozzafiato',
     e: Date.now() + msToEndOfMonth(),
     ...(data.recibo ? { r: data.recibo } : {}),
+    ...(data.phone ? { p: data.phone } : {}),
     s: cfg.sheetId, a: cfg.apiKey, u: cfg.scriptUrl,
   }
   const json = JSON.stringify(payload)
@@ -89,6 +92,7 @@ export function decodeLlevar(encoded: string): LlevarData | null {
         negocio: raw.n || 'mozzafiato',
         exp: raw.e,
         ...(raw.r ? { recibo: raw.r } : {}),
+        ...(raw.p ? { phone: raw.p } : {}),
       }
       if (raw.s && raw.a && raw.u) {
         data.config = { sheetId: raw.s, apiKey: raw.a, scriptUrl: raw.u }
@@ -174,6 +178,7 @@ export async function buildLlevarUrl(data: Omit<LlevarData, 'exp' | 'config'>): 
       n: data.negocio || 'mozzafiato',
       e: Date.now() + msToEndOfMonth(),
       ...(data.recibo ? { r: data.recibo } : {}),
+      ...(data.phone ? { p: data.phone } : {}),
     })
     // CODE.DEPLOYMENT_ID — el cliente puede reconstruir el scriptUrl
     return `${base}?llevar=${code}.${deployId}`
@@ -231,6 +236,7 @@ export async function resolveShortLink(param: string): Promise<LlevarData | null
       negocio: (p.n as string) || 'mozzafiato',
       exp: p.e as number,
       ...(p.r ? { recibo: p.r as string } : {}),
+      ...(p.p ? { phone: p.p as string } : {}),
       linkCode: code,
       config,
     }

@@ -361,6 +361,137 @@ function doPost(e) {
       }
       result = { success: true };
 
+    // ── getPendingLinks: obtiene links del mes que no han sido timbrados
+    } else if (data.action === 'getPendingLinks') {
+      var linkSheet = ss.getSheetByName('🔗 Links');
+      var solSheet = ss.getSheetByName('🧾 Solicitudes');
+      var pending = [];
+
+      if (linkSheet && linkSheet.getLastRow() >= 2) {
+        // Obtener todos los montos+recibos de solicitudes procesadas del mes
+        var timbrados = {};
+        if (solSheet && solSheet.getLastRow() >= 2) {
+          var solRows = solSheet.getRange(2, 1, solSheet.getLastRow() - 1, 16).getValues();
+          for (var si = 0; si < solRows.length; si++) {
+            var status = String(solRows[si][11] || ''); // Col L = Status
+            if (status === 'Procesada') {
+              var solMonto = String(solRows[si][4] || ''); // Col E = Monto
+              var solNeg = String(solRows[si][15] || '');  // Col P = Negocio
+              // Clave compuesta monto+negocio para match
+              timbrados[solMonto + '|' + solNeg] = true;
+            }
+          }
+        }
+
+        var linkRows = linkSheet.getRange(2, 1, linkSheet.getLastRow() - 1, 4).getValues();
+        var now = new Date();
+        var mesActual = now.getMonth();
+        var anioActual = now.getFullYear();
+
+        for (var li = 0; li < linkRows.length; li++) {
+          try {
+            var pl = JSON.parse(linkRows[li][1]);
+            // Solo links del mes actual y no expirados
+            var creado = new Date(linkRows[li][2]);
+            if (creado.getMonth() !== mesActual || creado.getFullYear() !== anioActual) continue;
+            if (pl.e && Date.now() > pl.e) continue; // ya expirado
+
+            // Verificar si fue timbrado (match por monto+negocio)
+            var key = String(pl.$ || '') + '|' + String(pl.n || 'mozzafiato');
+            if (timbrados[key]) continue; // ya timbrado
+
+            pending.push({
+              code: linkRows[li][0],
+              monto: pl.$ || '',
+              negocio: pl.n || 'mozzafiato',
+              recibo: pl.r || '',
+              phone: pl.p || '',
+              mesero: pl.w || '',
+              fecha: pl.f || '',
+              hora: pl.h || '',
+              creado: linkRows[li][2],
+              expira: linkRows[li][3],
+            });
+          } catch(e) { /* skip */ }
+        }
+      }
+
+      // Info de días restantes
+      var hoy = new Date();
+      var ultimoDia = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
+      var diasRestantes = ultimoDia.getDate() - hoy.getDate();
+
+      result = { success: true, pending: pending, diasRestantes: diasRestantes };
+
+    // ── sendLinkReminder: envía recordatorio al cliente por email
+    } else if (data.action === 'sendLinkReminder') {
+      var linkCode = data.code;
+      var linkSheet = ss.getSheetByName('🔗 Links');
+      if (!linkSheet) throw new Error('No hay links');
+
+      var lastRow = linkSheet.getLastRow();
+      if (lastRow < 2) throw new Error('Link no encontrado');
+      var rows = linkSheet.getRange(2, 1, lastRow - 1, 2).getValues();
+      var payload = null;
+      for (var i = 0; i < rows.length; i++) {
+        if (rows[i][0] === linkCode) { payload = JSON.parse(rows[i][1]); break; }
+      }
+      if (!payload) throw new Error('Link no encontrado: ' + linkCode);
+
+      var neg = payload.n || 'mozzafiato';
+      var negName = neg === 'casaregina' ? 'Casa Regina' : 'Mozzafiato';
+      var logoUrl = getLogoUrl_(neg);
+      var headerBg = neg === 'casaregina' ? '#0C1F2B' : '#1a120e';
+      var accentColor = neg === 'casaregina' ? '#C9A84C' : '#9a8680';
+      var montoFmt = '$' + Number(payload.$ || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      // Reconstruir URL del link
+      var deployId = ScriptApp.getService().getUrl().match(/\/macros\/s\/([^\/]+)\//);
+      var deployStr = deployId ? deployId[1] : '';
+      var linkUrl = data.baseUrl + '?llevar=' + linkCode + '.' + deployStr;
+
+      // Calcular fecha límite
+      var hoy = new Date();
+      var ultimoDia = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
+      var limitStr = ultimoDia.toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' });
+
+      // Enviar email si se proporcionó
+      if (data.email) {
+        var headerImg = logoUrl
+          ? '<img src="' + logoUrl + '" alt="' + negName + '" style="max-height:80px;max-width:200px;width:auto;height:auto;object-fit:contain;display:block;margin:0 auto 10px;">'
+          : '';
+        var htmlBody = [
+          '<div style="font-family:sans-serif;max-width:500px;margin:0 auto;background:#f9f9f9;border-radius:12px;overflow:hidden;">',
+          '  <div style="background:' + headerBg + ';padding:20px;text-align:center;">',
+          '    ' + headerImg,
+          '  </div>',
+          '  <div style="padding:24px;">',
+          '    <p style="color:#333;font-size:15px;">¡Hola!</p>',
+          '    <p style="color:#555;font-size:14px;">Te recordamos que tienes pendiente generar tu factura de <strong>' + negName + '</strong> por <strong>' + montoFmt + '</strong>.</p>',
+          '    <div style="text-align:center;margin:20px 0;">',
+          '      <a href="' + linkUrl + '" style="display:inline-block;background:' + accentColor + ';color:#fff;padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:16px;">Generar mi factura</a>',
+          '    </div>',
+          '    <div style="background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:12px;margin:16px 0;font-size:13px;color:#856404;">',
+          '      ⚠️ <strong>Fecha límite:</strong> ' + limitStr + '. Después de esta fecha ya no será posible facturar este consumo.',
+          '    </div>',
+          '    <p style="color:#999;font-size:12px;">Si ya generaste tu factura, ignora este mensaje.</p>',
+          '  </div>',
+          '  <div style="background:' + headerBg + ';padding:12px;text-align:center;">',
+          '    <div style="color:' + accentColor + ';font-size:11px;">' + negName + ' · Recordatorio de facturación</div>',
+          '  </div>',
+          '</div>'
+        ].join('\n');
+
+        MailApp.sendEmail({
+          to: data.email,
+          subject: 'Recordatorio: Tu factura de ' + negName + ' está pendiente',
+          htmlBody: htmlBody,
+          name: negName + ' Facturas'
+        });
+      }
+
+      result = { success: true, sent: true, linkUrl: linkUrl };
+
     } else {
       throw new Error('Acción desconocida: ' + data.action);
     }
