@@ -841,7 +841,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
             {loadingPending && <p className="text-muted text-sm text-center py-8">Cargando links pendientes...</p>}
 
             {!loadingPending && pendingLinks.length === 0 && (
-              <EmptyState icon="✅" title="Todo timbrado" subtitle="No hay links pendientes este mes" />
+              <EmptyState icon="✅" title="Todo timbrado" message="No hay links pendientes este mes" />
             )}
 
             {!loadingPending && pendingLinks.length > 0 && (
