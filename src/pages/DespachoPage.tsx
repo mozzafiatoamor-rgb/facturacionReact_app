@@ -8,7 +8,7 @@ import { useState, useMemo, useCallback, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchSolicitudes, fetchClientes } from '../api/sheets'
-import { updateStatus, timbrarFactura, getPendingLinks, sendLinkReminder } from '../api/appscript'
+import { updateStatus, timbrarFactura, getPendingLinks, sendLinkReminder, deleteLink } from '../api/appscript'
 import type { PendingLink } from '../api/appscript'
 import { QUERY_KEYS, STALE_TIMES } from '../api/config'
 import { getLogo } from '../assets/logos'
@@ -345,6 +345,19 @@ export function DespachoPage({ onBack }: DespachoPageProps = {}) {
                                   className="btn flex-1 text-[11px] font-bold bg-surface border border-white/10 text-white"
                                 >
                                   Copiar link
+                                </button>
+                                <button
+                                  onClick={async () => {
+                                    if (!confirm(`¿Eliminar link de $${link.monto}${link.recibo ? ` (Recibo #${link.recibo})` : ''}?`)) return
+                                    try {
+                                      await deleteLink(link.code)
+                                      setPendingLinks(prev => prev.filter(l => l.code !== link.code))
+                                      setCopied('Link eliminado')
+                                    } catch { /* silencioso */ }
+                                  }}
+                                  className="btn text-[11px] font-bold bg-red-500/10 text-red-400 border border-red-500/20"
+                                >
+                                  🗑
                                 </button>
                               </div>
                             </div>

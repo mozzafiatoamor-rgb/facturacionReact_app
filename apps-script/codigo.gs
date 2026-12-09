@@ -361,6 +361,25 @@ function doPost(e) {
       }
       result = { success: true };
 
+    // ── deleteLink: elimina un link por su código
+    } else if (data.action === 'deleteLink') {
+      var sheet = ss.getSheetByName('🔗 Links');
+      if (!sheet) throw new Error('No hay links');
+      var code = data.code;
+      var lastRow = sheet.getLastRow();
+      var deleted = false;
+      if (lastRow >= 2) {
+        var codes = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+        for (var i = 0; i < codes.length; i++) {
+          if (codes[i][0] === code) {
+            sheet.deleteRow(i + 2);
+            deleted = true;
+            break;
+          }
+        }
+      }
+      result = { success: true, deleted: deleted };
+
     // ── getPendingLinks: obtiene links del mes que no han sido timbrados
     } else if (data.action === 'getPendingLinks') {
       var linkSheet = ss.getSheetByName('🔗 Links');

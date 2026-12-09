@@ -270,3 +270,8 @@ export async function sendLinkReminder(code: string, email?: string, baseUrl?: s
     baseUrl: baseUrl || (window.location.origin + import.meta.env.BASE_URL),
   })
 }
+
+// ── ELIMINAR LINK ───────────────────────────────────────────
+export async function deleteLink(code: string): Promise<{ deleted: boolean }> {
+  return post<{ deleted: boolean }>({ action: 'deleteLink', code })
+}

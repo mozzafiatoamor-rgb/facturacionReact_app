@@ -22,7 +22,7 @@ import {
 } from '../hooks/useSheets'
 import { fmt$, isToday } from '../utils/dates'
 import { encodeDespacho, buildWhatsAppMessage, buildLlevarUrlFromCode } from '../utils/llevar'
-import { listInvoices, savePromos, cancelInvoice, downloadAcuse, downloadInvoice, getPendingLinks, sendLinkReminder } from '../api/appscript'
+import { listInvoices, savePromos, cancelInvoice, downloadAcuse, downloadInvoice, getPendingLinks, sendLinkReminder, deleteLink } from '../api/appscript'
 import type { PendingLink } from '../api/appscript'
 import { fetchPromoRows, groupPromos, fetchLinks } from '../api/sheets'
 import { NEGOCIOS } from '../config/businesses'
@@ -544,20 +544,24 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 px-4 border-b border-white/10 overflow-x-auto scrollbar-hide">
-        {TABS.map((t) => (
-          <button
-            key={t.value}
-            onClick={() => { setTab(t.value); setSearch('') }}
-            className={`px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors ${
-              tab === t.value
-                ? 'border-accent text-accent'
-                : 'border-transparent text-muted'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="relative">
+        <div className="flex gap-1 px-4 border-b border-white/10 overflow-x-auto scrollbar-hide">
+          {TABS.map((t) => (
+            <button
+              key={t.value}
+              onClick={() => { setTab(t.value); setSearch('') }}
+              className={`px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors ${
+                tab === t.value
+                  ? 'border-accent text-accent'
+                  : 'border-transparent text-muted'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        {/* Gradiente indicador de scroll → */}
+        <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-10 bg-gradient-to-l from-bg to-transparent" />
       </div>
 
       {/* Contenido */}
@@ -907,6 +911,21 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                             📋 Copiar link
                           </button>
                         )}
+                        <button
+                          onClick={async () => {
+                            if (!confirm(`¿Eliminar link de $${link.monto}${link.recibo ? ` (Recibo #${link.recibo})` : ''}?`)) return
+                            try {
+                              await deleteLink(link.code)
+                              setPendingLinks(prev => prev.filter(l => l.code !== link.code))
+                              toast('Link eliminado')
+                            } catch {
+                              toast('Error al eliminar', 'error')
+                            }
+                          }}
+                          className="btn text-xs font-bold py-2 bg-red-500/10 text-red-400 border border-red-500/20"
+                        >
+                          🗑
+                        </button>
                       </div>
                     </div>
                   )
